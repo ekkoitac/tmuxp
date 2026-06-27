@@ -733,6 +733,34 @@ def test_before_script_throw_error_if_retcode_error(
     assert hasattr(error_records[0], "tmux_session")
 
 
+def test_before_script_error_keeps_appended_session(
+    server: Server,
+) -> None:
+    """Test append mode keeps existing session if before_script fails."""
+    config_script_fails = test_utils.read_workspace_file(
+        "workspace/builder/config_script_fails.yaml",
+    )
+    yaml_workspace = config_script_fails.format(
+        script_failed=FIXTURE_PATH / "script_failed.sh",
+    )
+
+    workspace = ConfigReader._load(fmt="yaml", content=yaml_workspace)
+    workspace = loader.expand(workspace)
+    workspace = loader.trickle(workspace)
+
+    builder = WorkspaceBuilder(session_config=workspace, server=server)
+
+    with temp_session(server) as sess:
+        session_name = sess.name
+        assert session_name is not None
+
+        with pytest.raises(exc.BeforeLoadScriptError):
+            builder.build(session=sess, append=True)
+
+        result = server.has_session(session_name)
+        assert result, "Keeps session if before_script fails in append mode"
+
+
 def test_before_script_throw_error_if_file_not_exists(
     server: Server,
 ) -> None:
